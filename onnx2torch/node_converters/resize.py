@@ -3,6 +3,8 @@ __all__ = [
 ]
 
 import warnings
+from typing import Any
+from typing import Dict
 from typing import Optional
 
 import torch
@@ -39,6 +41,20 @@ def _onnx_mode_to_torch_mode(onnx_mode: str, dim_size: int) -> str:
         raise NotImplementedError(f'{dim_size}D input is not implemented for "{onnx_mode}" mode.')
 
     return torch_mode
+
+
+def _check_opset18_attributes(node_attributes: Dict[str, Any]) -> None:
+    if node_attributes.get('antialias', 0) != 0:
+        raise NotImplementedError('Resize with antialias is not implemented.')
+
+    if node_attributes.get('axes', None) is not None:
+        raise NotImplementedError('Resize with axes is not implemented.')
+
+    keep_aspect_ratio_policy = node_attributes.get('keep_aspect_ratio_policy', 'stretch')
+    if keep_aspect_ratio_policy != 'stretch':
+        raise NotImplementedError(
+            f'Resize with keep_aspect_ratio_policy "{keep_aspect_ratio_policy}" is not implemented.'
+        )
 
 
 class OnnxResize(nn.Module, OnnxToTorchModule):  # pylint: disable=missing-class-docstring
@@ -123,8 +139,10 @@ def _(node: OnnxNode, graph: OnnxGraph) -> OperationConverterResult:  # pylint: 
 
 @add_converter(operation_type='Resize', version=11)
 @add_converter(operation_type='Resize', version=13)
+@add_converter(operation_type='Resize', version=18)
 def _(node: OnnxNode, graph: OnnxGraph) -> OperationConverterResult:  # pylint: disable=unused-argument
     node_attributes = node.attributes
+    _check_opset18_attributes(node_attributes)
     coordinate_transformation_mode = node_attributes.get('coordinate_transformation_mode', 'half_pixel')
     cubic_coeff_a = node_attributes.get('cubic_coeff_a', -0.75)
     exclude_outside = node_attributes.get('exclude_outside', 0)

@@ -1,6 +1,7 @@
 __all__ = [
     'OnnxSplit',
     'OnnxSplit13',
+    'OnnxSplit18',
 ]
 
 from typing import List
@@ -54,6 +55,41 @@ class OnnxSplit(nn.Module, OnnxToTorchModule):  # pylint: disable=missing-class-
             split_size_or_sections = self.split
 
         return torch.split(input_tensor, split_size_or_sections, dim=self.axis)
+
+
+class OnnxSplit18(nn.Module, OnnxToTorchModule):
+    """Split into `num_splits` chunks of ceil(length / num_splits) entries, of which the last may be smaller."""
+
+    def __init__(self, num_splits: int, axis: int = 0):
+        super().__init__()
+
+        self.axis = axis
+        self.num_splits = num_splits
+
+    def forward(self, input_tensor: torch.Tensor) -> torch.Tensor:  # pylint: disable=missing-function-docstring
+        axis_len = input_tensor.shape[self.axis]
+        chunk = (axis_len + self.num_splits - 1) // self.num_splits
+        last_chunk = axis_len - chunk * (self.num_splits - 1)
+        if last_chunk < 0:
+            raise ValueError(f'An axis of length {axis_len} cannot be split into {self.num_splits} chunks of {chunk}.')
+
+        return torch.split(input_tensor, [chunk] * (self.num_splits - 1) + [last_chunk], dim=self.axis)
+
+
+@add_converter(operation_type='Split', version=18)
+def _(node: OnnxNode, graph: OnnxGraph) -> OperationConverterResult:  # pylint: disable=unused-argument
+    axis = node.attributes.get('axis', 0)
+    num_outputs = node.attributes.get('num_outputs', None)
+    if num_outputs is None:
+        # The sizes are an input, as in version 13.
+        torch_module = OnnxSplit13(axis=axis, num_splits=len(node.output_values))
+    else:
+        torch_module = OnnxSplit18(axis=axis, num_splits=num_outputs)
+
+    return OperationConverterResult(
+        torch_module=torch_module,
+        onnx_mapping=onnx_mapping_from_node(node=node),
+    )
 
 
 @add_converter(operation_type='Split', version=13)
