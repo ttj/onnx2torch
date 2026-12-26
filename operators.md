@@ -116,7 +116,7 @@ Minimal tested opset version 9, maximum tested opset version 16, recommended ops
 | ReduceSumSquare           | Y         |                                                                                                                                                               |
 | Relu                      | Y         |                                                                                                                                                               |
 | Reshape                   | Y         | Parameter "allowzero" = 1 is not implemented                                                                                                                  |
-| Resize                    | Y         | Roi logic is not implemented (pytorch's interpolate cannot resize channel or batch dimensions)                                                                |
+| Resize                    | Y         | Roi logic, antialias, axes and keep_aspect_ratio_policy are not implemented (pytorch's interpolate cannot resize channel or batch dimensions)                 |
 | ReverseSequence           | N         |                                                                                                                                                               |
 | RoiAlign                  | Y         | Only "avg" mode is supported                                                                                                                                  |
 | Round                     | Y         |                                                                                                                                                               |

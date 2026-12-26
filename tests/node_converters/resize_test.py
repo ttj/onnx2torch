@@ -1,3 +1,4 @@
+from typing import Any
 from typing import Optional
 
 import numpy as np
@@ -15,6 +16,7 @@ def _test_resize(
     scales: Optional[np.ndarray] = None,
     sizes: Optional[np.ndarray] = None,
     align_corners: bool = False,
+    opset_version: int = 13,
     **kwargs,
 ) -> None:
     if align_corners:
@@ -49,7 +51,7 @@ def _test_resize(
         initializers={},
         inputs_example=test_inputs,
         outputs_info=outputs_info,
-        opset_version=13,
+        opset_version=opset_version,
     )
     check_onnx_model(
         model,
@@ -118,11 +120,13 @@ _DATA = np.random.normal(scale=3.0, size=[1, 1, 250, 250]).astype(np.float32)
         (None, _DOWNSAMPLE_SCALES, 'cubic', 'half_pixel'),
     ),
 )
+@pytest.mark.parametrize('opset_version', (18, 13))
 def test_resize(  # pylint: disable=missing-function-docstring
     sizes: np.ndarray,
     scales: np.ndarray,
     mode: str,
     coordinate_transformation_mode: str,
+    opset_version: int,
 ) -> None:
     _test_resize(
         x=_DATA,
@@ -131,7 +135,27 @@ def test_resize(  # pylint: disable=missing-function-docstring
         mode=mode,
         nearest_mode='floor',
         coordinate_transformation_mode=coordinate_transformation_mode,
+        opset_version=opset_version,
     )
+
+
+@pytest.mark.parametrize(
+    'sizes,scales,mode,name,value',
+    (
+        (None, _DOWNSAMPLE_SCALES, 'linear', 'antialias', 1),
+        (None, _UPSAMPLE_SCALES[2:], 'nearest', 'axes', [2, 3]),
+        (_UPSAMPLE_SIZES, None, 'nearest', 'keep_aspect_ratio_policy', 'not_larger'),
+    ),
+)
+def test_resize_opset18_unsupported_attributes(  # pylint: disable=missing-function-docstring
+    sizes: Optional[np.ndarray],
+    scales: Optional[np.ndarray],
+    mode: str,
+    name: str,
+    value: Any,
+) -> None:
+    with pytest.raises(NotImplementedError, match=name):
+        _test_resize(x=_DATA, sizes=sizes, scales=scales, opset_version=18, mode=mode, **{name: value})
 
 
 @pytest.mark.parametrize('mode', ('nearest',))
